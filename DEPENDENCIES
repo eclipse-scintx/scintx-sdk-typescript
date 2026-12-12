@@ -1,0 +1,18 @@
+# Third-party dependencies of the Eclipse SCINTX TypeScript SDK
+#
+# Runtime dependencies are listed with their license. Build and test tools
+# are listed separately because they are not distributed with the package.
+#
+# Runtime
+#
+# (none)
+#
+# Build and test only (package.json devDependencies)
+#
+npm/npmjs/@types/node/24.10.0 | MIT
+npm/npmjs/-/typescript/5.9.3 | Apache-2.0
+npm/npmjs/-/undici-types/7.16.0 | MIT (required by @types/node)
+#
+# Source generation only. The CLI and its bundled dependencies are not shipped.
+#
+maven/mavencentral/org.openapitools/openapi-generator-cli/7.28.0 | Apache-2.0
