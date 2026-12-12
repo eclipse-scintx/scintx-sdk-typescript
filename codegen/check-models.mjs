@@ -1,0 +1,102 @@
+// Copyright (c) 2026 Contributors to the Eclipse Foundation
+// SPDX-License-Identifier: EPL-2.0
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+function readGuards(source) {
+  const guards = new Map();
+  for (const [, name, body] of source.matchAll(
+    /export const is(\w+) = model\(\(\) => \(\{\n([\s\S]*?)\n\}\)\);/g,
+  )) {
+    const fields = new Map();
+    for (const [, field, check] of body.matchAll(/^ {2}(\w+): (.+),$/gm))
+      fields.set(field, check);
+    guards.set(name, fields);
+  }
+
+  return guards;
+}
+
+function scalarGuard(spec, path) {
+  if (Array.isArray(spec.type) && spec.type.join() === "string,null")
+    return "nullable(text)";
+  if (spec.type === "string") return "text";
+  if (spec.type === "integer") return "integer";
+  if (spec.type === "boolean") return "bool";
+  if (spec.const === "1" && path.endsWith(".schemaVersion"))
+    return "constants.schemaVersion";
+  throw new Error("Unsupported property shape at " + path);
+}
+
+// Compare the original document with the emitted guards. Templates see only
+// what the generator recognized, so a template-only check can miss omissions.
+export function checkModels(schemas, source) {
+  const guards = readGuards(source);
+
+  function model(name, schema) {
+    const fields = guards.get(name);
+    if (
+      !fields ||
+      schema.type !== "object" ||
+      !schema.properties ||
+      schema.anyOf ||
+      schema.allOf
+    )
+      throw new Error("Missing or unsupported model " + name);
+    for (const [field, spec] of Object.entries(schema.properties)) {
+      checkField(
+        name + "." + field,
+        fields.get(field),
+        spec,
+        !schema.required?.includes(field),
+      );
+    }
+  }
+
+  function checkField(path, guard, spec, optional) {
+    if (!guard) throw new Error("Missing generated field " + path);
+    const wrapped = guard.startsWith("optional(");
+    const actual = optional && wrapped ? guard.slice(9, -1) : guard;
+    if (optional !== wrapped || actual !== expected(spec, actual, path))
+      throw new Error("Unexpected generated guard for " + path);
+  }
+
+  function objectGuard(spec, actual, path) {
+    if (spec.properties && /^is\w+$/.test(actual)) {
+      model(actual.slice(2), spec);
+      return actual;
+    }
+    if (typeof spec.additionalProperties === "object")
+      return (
+        "map(" +
+        expected(spec.additionalProperties, actual.slice(4, -1), path + ".*") +
+        ")"
+      );
+    if (!spec.properties) return "object";
+    return scalarGuard(spec, path);
+  }
+
+  function expected(spec, actual, path) {
+    if (spec.$ref?.startsWith("#/components/schemas/"))
+      return "is" + spec.$ref.slice("#/components/schemas/".length);
+    if (spec.oneOf && path === "SubmissionCreate.artifact" && spec.oneOf.length === 2) {
+      model("PurlInput", spec.oneOf[0]);
+      model("DigestInput", spec.oneOf[1]);
+      return "isSubmissionCreateArtifact";
+    }
+    if (spec.oneOf || spec.anyOf || spec.allOf)
+      throw new Error("Unsupported composition at " + path);
+    if (spec.type === "array")
+      return "array(" + expected(spec.items, actual.slice(6, -1), path + "[]") + ")";
+    if (spec.type === "object") return objectGuard(spec, actual, path);
+    return scalarGuard(spec, path);
+  }
+
+  for (const [name, schema] of Object.entries(schemas)) model(name, schema);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const document = JSON.parse(readFileSync(process.argv[2], "utf8"));
+  checkModels(document.components.schemas, readFileSync(process.argv[3], "utf8"));
+}
