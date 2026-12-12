@@ -1,0 +1,42 @@
+{
+  "name": "@eclipse-scintx/sdk",
+  "version": "0.0.1",
+  "description": "TypeScript and Node.js client for the Eclipse SCINTX gateway",
+  "license": "EPL-2.0",
+  "homepage": "https://github.com/eclipse-scintx/scintx-sdk-typescript#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eclipse-scintx/scintx-sdk-typescript.git"
+  },
+  "bugs": {
+    "url": "https://github.com/eclipse-scintx/scintx/issues"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test \"tests/**/*.test.mjs\"",
+    "test:package": "node tests/package-smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "generatorName": "typescript-fetch",
+  "templateDir": "codegen",
+  "additionalProperties": {
+    "hideGenerationTimestamp": true,
+    "modelPropertyNaming": "original"
+  },
+  "inlineSchemaNameMappings": {
+    "health_200_response": "HealthProbe",
+    "ready_200_response": "ReadyProbe",
+    "AggregateReport_gateway_configuration": "GatewayConfiguration",
+    "AggregateReport_providerRuns_inner": "ProviderRun",
+    "AggregateReport_providerRuns_inner_error": "ProviderRunError",
+    "AggregateReport_providers_inner": "ProviderSelection"
+  },
+  "modelNameMappings": {
+    "SubmissionCreate_artifact_oneOf": "PurlInput",
+    "SubmissionCreate_artifact_oneOf_1": "DigestInput"
+  },
+  "schemaMappings": {
+    "SubmissionCreate_artifact": "SubmissionCreateArtifact",
+    "Submission_oneOf": "Submission",
+    "Submission_oneOf_1": "Submission",
+    "Submission_oneOf_2": "Submission",
+    "Digest_oneOf": "Digest",
+    "Digest_oneOf_1": "Digest",
+    "Digest_oneOf_2": "Digest"
+  },
+  "globalProperties": {
+    "apis": "",
+    "models": "",
+    "apiTests": "false",
+    "modelTests": "false",
+    "apiDocs": "false",
+    "modelDocs": "false",
+    "supportingFiles": "operations.ts,models.ts"
+  },
+  "openapiGeneratorIgnoreList": ["apis/*", "models/*"],
+  "files": {
+    "operations.mustache": {
+      "templateType": "SupportingFiles",
+      "folder": "src/generated",
+      "destinationFilename": "operations.ts"
+    },
+    "models.mustache": {
+      "templateType": "SupportingFiles",
+      "folder": "src/generated",
+      "destinationFilename": "models.ts"
+    }
+  }
+}
