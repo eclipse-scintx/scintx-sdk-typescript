@@ -10,8 +10,15 @@ function readGuards(source) {
     /export const is(\w+) = model\(\(\) => \(\{\n([\s\S]*?)\n\}\)\);/g,
   )) {
     const fields = new Map();
-    for (const [, field, check] of body.matchAll(/^ {2}(\w+): (.+),$/gm))
+    for (const line of body.split("\n")) {
+      const match = /^ {2}(\w+): (.+),$/.exec(line);
+      if (!match) throw new Error("Invalid generated field in " + name);
+      const [, field, check] = match;
+      if (fields.has(field))
+        throw new Error("Duplicate generated field " + name + "." + field);
       fields.set(field, check);
+    }
+    if (guards.has(name)) throw new Error("Duplicate generated model " + name);
     guards.set(name, fields);
   }
 
@@ -44,7 +51,8 @@ export function checkModels(schemas, source) {
       schema.allOf
     )
       throw new Error("Missing or unsupported model " + name);
-    for (const [field, spec] of Object.entries(schema.properties)) {
+    const properties = Object.entries(schema.properties);
+    for (const [field, spec] of properties) {
       checkField(
         name + "." + field,
         fields.get(field),
@@ -52,6 +60,8 @@ export function checkModels(schemas, source) {
         !schema.required?.includes(field),
       );
     }
+    if (fields.size !== properties.length)
+      throw new Error("Unexpected generated field count for " + name);
   }
 
   function checkField(path, guard, spec, optional) {
