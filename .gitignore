@@ -3,6 +3,7 @@ node_modules/
 dist/
 *.tgz
 *.tsbuildinfo
+/.package-source-*/
 
 # Test and coverage output
 coverage/
