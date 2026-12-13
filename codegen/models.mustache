@@ -42,7 +42,17 @@ export const is{{classname}} = model(() => ({
   {{baseName}}: constants.{{baseName}},
 {{/isAnyType}}
 {{#isString}}
+{{! The generator represents a typed string const as a singleton enum. }}
+{{#isEnum}}
+{{#_enum}}
+{{#-first}}
+  {{baseName}}: {{^required}}optional({{/required}}{{#isNullable}}nullable({{/isNullable}}{{#-last}}constants.{{baseName}}{{/-last}}{{^-last}}text{{/-last}}{{#isNullable}}){{/isNullable}}{{^required}}){{/required}},
+{{/-first}}
+{{/_enum}}
+{{/isEnum}}
+{{^isEnum}}
   {{baseName}}: {{^required}}optional({{/required}}{{#isNullable}}nullable({{/isNullable}}text{{#isNullable}}){{/isNullable}}{{^required}}){{/required}},
+{{/isEnum}}
 {{/isString}}
 {{#isDateTime}}
   {{baseName}}: {{^required}}optional({{/required}}{{#isNullable}}nullable({{/isNullable}}text{{#isNullable}}){{/isNullable}}{{^required}}){{/required}},

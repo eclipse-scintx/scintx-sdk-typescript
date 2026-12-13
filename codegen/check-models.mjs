@@ -26,13 +26,20 @@ function readGuards(source) {
 }
 
 function scalarGuard(spec, path) {
+  if ("const" in spec) {
+    if (
+      path.endsWith(".schemaVersion") &&
+      spec.const === "1" &&
+      (spec.type === undefined || spec.type === "string")
+    )
+      return "constants.schemaVersion";
+    throw new Error("Unsupported constant at " + path);
+  }
   if (Array.isArray(spec.type) && spec.type.join() === "string,null")
     return "nullable(text)";
   if (spec.type === "string") return "text";
   if (spec.type === "integer") return "integer";
   if (spec.type === "boolean") return "bool";
-  if (spec.const === "1" && path.endsWith(".schemaVersion"))
-    return "constants.schemaVersion";
   throw new Error("Unsupported property shape at " + path);
 }
 

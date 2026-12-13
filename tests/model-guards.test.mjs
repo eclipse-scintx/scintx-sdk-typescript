@@ -57,3 +57,22 @@ test("probe guards match their inline GET 200 response schemas", () => {
   delete document.paths["/readyz"].get.responses[200];
   assert.throws(() => check(health + ready), /GET \/readyz/);
 });
+
+test("typed and untyped schema versions require the literal version guard", () => {
+  for (const [name, schemaVersion] of Object.entries({
+    Submission: { const: "1" },
+    ProviderReport: { const: "1" },
+    PolicyReport: { type: "string", const: "1" },
+    AggregateReport: { type: "string", const: "1" },
+  })) {
+    const schemas = { [name]: model({ schemaVersion }) };
+    const source = guard(name, "schemaVersion: constants.schemaVersion");
+    checkModels(schemas, source);
+    assert.throws(
+      () => checkModels(schemas, guard(name, "schemaVersion: text")),
+      /Unexpected generated guard for .*\.schemaVersion/,
+    );
+    schemaVersion.const = "2";
+    assert.throws(() => checkModels(schemas, source), /Unsupported constant/);
+  }
+});
