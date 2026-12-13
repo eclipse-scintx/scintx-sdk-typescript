@@ -106,7 +106,25 @@ export function checkModels(schemas, source) {
   for (const [name, schema] of Object.entries(schemas)) model(name, schema);
 }
 
+export function checkDocument(document, source) {
+  function probe(path) {
+    const response = document.paths?.[path]?.get?.responses?.["200"];
+    const schema = response?.content?.["application/json"]?.schema;
+    if (!schema) throw new Error("Missing JSON response schema for GET " + path);
+    return schema;
+  }
+
+  checkModels(
+    {
+      ...document.components.schemas,
+      HealthProbe: probe("/healthz"),
+      ReadyProbe: probe("/readyz"),
+    },
+    source,
+  );
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const document = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  checkModels(document.components.schemas, readFileSync(process.argv[3], "utf8"));
+  checkDocument(document, readFileSync(process.argv[3], "utf8"));
 }

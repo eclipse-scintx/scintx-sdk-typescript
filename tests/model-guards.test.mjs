@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { checkModels } from "../codegen/check-models.mjs";
+import { checkDocument, checkModels } from "../codegen/check-models.mjs";
 
 function guard(name, ...fields) {
   const body = fields.map((field) => "  " + field + ",").join("\n");
@@ -24,4 +24,36 @@ test("generated models must contain each declared field exactly once", () => {
     /Duplicate generated field Item\.id/,
   );
   assert.throws(() => check("other: text"), /Missing generated field Item\.id/);
+});
+
+function endpoint(schema) {
+  const content = { "application/json": { schema } };
+  return { get: { responses: { 200: { content } } } };
+}
+
+test("probe guards match their inline GET 200 response schemas", () => {
+  const status = { type: "string" };
+  const document = {
+    components: { schemas: {} },
+    paths: {
+      "/healthz": endpoint(model({ status, version: { type: "string" } })),
+      "/readyz": endpoint(model({ status })),
+    },
+  };
+  const health = guard("HealthProbe", "status: text", "version: text");
+  const ready = guard("ReadyProbe", "status: text");
+  const check = (source) => checkDocument(document, source);
+  check(health + ready);
+  assert.throws(() => check(ready), /Missing or unsupported model HealthProbe/);
+  assert.throws(() => check(health), /Missing or unsupported model ReadyProbe/);
+  assert.throws(
+    () => check(health.replace("version: text", "version: bool") + ready),
+    /HealthProbe\.version/,
+  );
+  assert.throws(
+    () => check(health + ready.replace("text", "optional(text)")),
+    /ReadyProbe\.status/,
+  );
+  delete document.paths["/readyz"].get.responses[200];
+  assert.throws(() => check(health + ready), /GET \/readyz/);
 });
