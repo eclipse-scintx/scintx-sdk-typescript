@@ -26,22 +26,46 @@ test("generated models must contain each declared field exactly once", () => {
   assert.throws(() => check("other: text"), /Missing generated field Item\.id/);
 });
 
-function endpoint(schema) {
+function endpoint(operationId, schema) {
   const content = { "application/json": { schema } };
-  return { get: { responses: { 200: { content } } } };
+  return { get: { operationId, responses: { 200: { content } } } };
+}
+
+function probeDocument() {
+  const status = { type: "string" };
+  return {
+    components: { schemas: {} },
+    paths: {
+      "/healthz": endpoint("health", model({ status, version: { type: "string" } })),
+      "/readyz": endpoint("ready", model({ status })),
+    },
+  };
+}
+
+const health = guard("HealthProbe", "status: text", "version: text");
+const ready = guard("ReadyProbe", "status: text");
+
+for (const [path, operationId] of Object.entries({
+  "/healthz": "health",
+  "/readyz": "ready",
+})) {
+  test(`probe-${operationId} requires its GET route and operation ID`, () => {
+    const document = probeDocument();
+    const check = () => checkDocument(document, health + ready);
+    const operation = document.paths[path].get;
+    const expected = { message: `Expected operationId ${operationId} for GET ${path}` };
+    check();
+    delete operation.operationId;
+    assert.throws(check, expected);
+    operation.operationId = "renamed";
+    assert.throws(check, expected);
+    delete document.paths[path];
+    assert.throws(check, { message: `Missing JSON response schema for GET ${path}` });
+  });
 }
 
 test("probe guards match their inline GET 200 response schemas", () => {
-  const status = { type: "string" };
-  const document = {
-    components: { schemas: {} },
-    paths: {
-      "/healthz": endpoint(model({ status, version: { type: "string" } })),
-      "/readyz": endpoint(model({ status })),
-    },
-  };
-  const health = guard("HealthProbe", "status: text", "version: text");
-  const ready = guard("ReadyProbe", "status: text");
+  const document = probeDocument();
   const check = (source) => checkDocument(document, source);
   check(health + ready);
   assert.throws(() => check(ready), /Missing or unsupported model HealthProbe/);
