@@ -114,18 +114,21 @@ export function checkModels(schemas, source) {
 }
 
 export function checkDocument(document, source) {
-  function probe(path) {
-    const response = document.paths?.[path]?.get?.responses?.["200"];
+  function probe(path, operationId) {
+    const operation = document.paths?.[path]?.get;
+    const response = operation?.responses?.["200"];
     const schema = response?.content?.["application/json"]?.schema;
     if (!schema) throw new Error("Missing JSON response schema for GET " + path);
+    if (operation.operationId !== operationId)
+      throw new Error(`Expected operationId ${operationId} for GET ${path}`);
     return schema;
   }
 
   checkModels(
     {
       ...document.components.schemas,
-      HealthProbe: probe("/healthz"),
-      ReadyProbe: probe("/readyz"),
+      HealthProbe: probe("/healthz", "health"),
+      ReadyProbe: probe("/readyz", "ready"),
     },
     source,
   );
