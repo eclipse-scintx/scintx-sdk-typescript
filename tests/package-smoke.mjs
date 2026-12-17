@@ -180,6 +180,15 @@ if (terminal.status !== "completed" || typeof client.submissions.get(terminal.id
     });
   }
   console.log("Packed JS and compiled TypeScript consumers passed", filename);
+  if (process.argv.includes("--integration")) {
+    // Running beside the consumer resolves the installed tarball.
+    for (const input of ["integration.mjs", "fixtures"])
+      cpSync(join(repo, "tests", input), join(consumer, input), { recursive: true });
+    execFileSync(process.execPath, ["integration.mjs"], {
+      cwd: consumer,
+      stdio: "inherit",
+    });
+  }
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

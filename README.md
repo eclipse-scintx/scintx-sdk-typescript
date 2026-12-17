@@ -249,4 +249,10 @@ guards before installing them. Review unsupported property shapes and omitted
 fields when changing the input pin. The guards validate known fields and keep
 extra response fields and unfamiliar enum strings for forward compatibility.
 
+## Reference integration
+
+Run `bash tests/reference/run-integration.sh` to build the pinned gateway with
+Go and exercise the packaged SDK against recorded provider responses. The
+script requires Git, Python and the SDK build tools.
+
 [Eclipse contribution guide](CONTRIBUTING.md) | [EPL-2.0 license](LICENSE)
