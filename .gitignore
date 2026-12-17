@@ -7,10 +7,10 @@ dist/
 
 # Test and coverage output
 coverage/
+coverage.txt
 
 # Local configuration and credentials
 .reference/
-coverage.txt
 *.env
 .env.*
 !.env.example
