@@ -1,3 +1,21 @@
-/node_modules/
-/dist/
-/*.tgz
+# Node.js and TypeScript
+node_modules/
+dist/
+*.tgz
+*.tsbuildinfo
+/.package-source-*/
+
+# Test and coverage output
+coverage/
+coverage.txt
+
+# Local configuration and credentials
+.reference/
+*.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store

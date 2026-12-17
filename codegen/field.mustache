@@ -1,0 +1,41 @@
+{{! Copyright (c) 2026 Contributors to the Eclipse Foundation }}
+{{! SPDX-License-Identifier: EPL-2.0 }}
+{{#isArray}}
+  {{baseName}}: {{^required}}optional({{/required}}array({{#items}}{{#isModel}}is{{baseType}}{{/isModel}}{{#isString}}text{{/isString}}{{/items}}){{^required}}){{/required}},
+{{/isArray}}
+{{#isMap}}
+  {{baseName}}: {{^required}}optional({{/required}}map({{#items}}is{{baseType}}{{/items}}){{^required}}){{/required}},
+{{/isMap}}
+{{^isContainer}}
+{{#isModel}}
+  {{baseName}}: {{^required}}optional({{/required}}is{{baseType}}{{^required}}){{/required}},
+{{/isModel}}
+{{#isAnyType}}
+  {{baseName}}: constants.{{baseName}},
+{{/isAnyType}}
+{{#isString}}
+{{! The generator represents a typed string const as a singleton enum. }}
+{{#isEnum}}
+{{#_enum}}
+{{#-first}}
+  {{baseName}}: {{^required}}optional({{/required}}{{#isNullable}}nullable({{/isNullable}}{{#-last}}constants.{{baseName}}{{/-last}}{{^-last}}text{{/-last}}{{#isNullable}}){{/isNullable}}{{^required}}){{/required}},
+{{/-first}}
+{{/_enum}}
+{{/isEnum}}
+{{^isEnum}}
+  {{baseName}}: {{^required}}optional({{/required}}{{#isNullable}}nullable({{/isNullable}}text{{#isNullable}}){{/isNullable}}{{^required}}){{/required}},
+{{/isEnum}}
+{{/isString}}
+{{#isDateTime}}
+  {{baseName}}: {{^required}}optional({{/required}}{{#isNullable}}nullable({{/isNullable}}text{{#isNullable}}){{/isNullable}}{{^required}}){{/required}},
+{{/isDateTime}}
+{{#isInteger}}
+  {{baseName}}: {{^required}}optional({{/required}}integer{{^required}}){{/required}},
+{{/isInteger}}
+{{#isBoolean}}
+  {{baseName}}: {{^required}}optional({{/required}}bool{{^required}}){{/required}},
+{{/isBoolean}}
+{{#isFreeFormObject}}
+  {{baseName}}: {{^required}}optional({{/required}}object{{^required}}){{/required}},
+{{/isFreeFormObject}}
+{{/isContainer}}

@@ -1,0 +1,30 @@
+// Copyright (c) 2026 Contributors to the Eclipse Foundation
+// SPDX-License-Identifier: EPL-2.0
+export const DEFAULT_TIMEOUT_MS = 10000;
+export const DEFAULT_MAX_RETRIES = 2;
+export const DEFAULT_ALLOW_INSECURE_HTTP = false;
+export const MAX_RETRIES = 5;
+export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+export const MAX_PROBLEM_BYTES = 8 * 1024;
+export const INITIAL_RETRY_DELAY_MS = 100;
+export const RETRY_MULTIPLIER = 2;
+export const MAX_RETRY_DELAY_MS = 2000;
+export const MAX_RETRY_AFTER_DIGITS = 6;
+export const DEFAULT_PENDING_RETRY_MS = 1000;
+export const RETRYABLE_READ_STATUSES = Object.freeze([429, 502, 503, 504]);
+export const AMBIGUOUS_SUBMISSION_STATUSES = Object.freeze([500, 502, 504]);
+export const POLICY_PENDING_STATUS = 409;
+export const MAX_FILENAME_BYTES = 255;
+export const MAX_MEDIA_TYPE_BYTES = 128;
+export const DEFAULT_FILENAME = "artifact.bin";
+export const DEFAULT_MEDIA_TYPE = "application/octet-stream";
+export const JSON_MEDIA_TYPE = "application/json";
+export const DEFAULT_PROBLEM_TITLE = "http_error";
+export const SUBMISSION_ID_HEX_LENGTH = 32;
+export const SHA256_HEX_LENGTH = 64;
+export const SHA384_HEX_LENGTH = 96;
+export const SHA512_HEX_LENGTH = 128;
+export const DEFAULT_DEADLINE_MS = 30000;
+export const DEFAULT_POLL_INTERVAL_MS = 150;
+export const POLL_MULTIPLIER = 1.4;
+export const MAX_POLL_INTERVAL_MS = 2000;
