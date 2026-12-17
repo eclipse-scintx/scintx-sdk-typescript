@@ -1,7 +1,9 @@
 # Eclipse SCINTX TypeScript SDK
 
-This package exports `VERSION` for JavaScript and TypeScript
-consumers. It requires Node.js 22 or later and an ES module import.
+Submit artifacts to the SCINTX gateway, read submission status and provider
+results, and retrieve the gateway's policy report.
+
+SDK version `0.0.1` requires Node.js 22 or later and an ES module import.
 
 ## Build and test
 
@@ -17,30 +19,123 @@ Import the SDK as `@eclipse-scintx/sdk`. Packing runs the TypeScript compiler.
 The package test builds from a clean source copy and checks both JavaScript
 and TypeScript consumers, including a project using only Node types.
 
-## Verify binding generation
+## Resume a submission
 
-Use Node.js, Bash, JDK 17, and the
+A creation receipt must contain `submission-` followed by 32 lowercase
+hexadecimal digits. Treat an invalid receipt as an uncertain outcome and
+reconcile it before submitting again.
+
+Creation requires HTTP 202 and a valid submission body. The SDK takes the ID
+from that body and uses it for all subsequent reads. The optional
+`handle.location` exposes the raw `Location` header as metadata only.
+The SDK never follows it or uses it to validate or recover an ID.
+Once the receipt is validated, `create` returns the handle even if cancellation
+or a timeout raced the final byte. Save its ID before starting a wait.
+
+If creation raises `AmbiguousSubmissionError`, the gateway may have accepted
+the artifact, but the SDK has no confirmed ID. This includes malformed
+receipts and unexpected success statuses such as HTTP 201. Submitting the
+same artifact again creates a separate job.
+
+When the creation receipt already has a terminal status, the original
+handle checks the stored policy report against the receipt's summary and
+any embedded report. A conflict raises a protocol error. A handle rebuilt
+from the ID alone has no receipt to compare.
+
+The SDK uses the gateway's default policy. When fetching an aggregate report
+before completion, expect HTTP 409. An unknown submission returns HTTP 404.
+When the policy report is pending, `PolicyReportPendingError.retryAfterMs`
+uses the gateway's HTTP date or delay in seconds, defaulting to one second.
+
+The SDK never replays a submission. A confirmed DNS failure, connection
+refusal or certificate rejection before transmission raises `TransportError`.
+A confirmed connect timeout or a budget exhausted before transmission
+raises `RequestTimeoutError`. Losing the connection, timing out or cancelling
+after dispatch but before a usable receipt leaves acceptance uncertain,
+as do HTTP 500, 502 and 504.
+Check `AmbiguousSubmissionError.cause` and reconcile any missing receipt
+before deciding whether to submit again.
+
+An `ArtifactInput` is a `PurlArtifact`, `DigestArtifact` or `ContentArtifact`.
+Use `artifacts.fromHex(text)` for a bare or prefixed SHA-256, SHA-384 or
+SHA-512 digest, or `await artifacts.fromFile(path)` to upload a file.
+The gateway returns an `Artifact` on the `Submission`. It can include
+`ContentMetadata` or a `Digest` with a future algorithm. Provider counts
+are available in `ProviderSummary`.
+
+Import `evidence` and call `evidence(snapshot).checks()` to inspect each
+`CheckReport` with its provider, run and capability. Each `AttributedCheck`
+distinguishes `capabilityStatus` from the check's own `status`.
+`evidence(snapshot).findings()` returns each evaluated finding as an
+`AttributedFinding` with `check` and `finding` fields.
+Validate saved documents with `parseSubmission(value)`,
+`parseAggregateReport(value, submissionId)` or `parsePolicyReport(value, submissionId)`.
+
+Parsers copy saved JSON, including nested extension fields. Editing the
+original input cannot change a validated submission or report.
+
+A failure reading the upload stream raises `UploadSourceError`.
+Catch it separately from `GatewayError` and inspect `cause` for
+the original failure. The SDK never replays the upload.
+
+Fetch may expose only an abort when the request timer fires.
+A confirmed connect timeout uses `RequestTimeoutError` for the request.
+If the transport cannot tell whether a POST was sent, expect
+`AmbiguousSubmissionError` even if the connection appeared to stall.
+When both budgets expire, the earlier deadline applies, including time
+spent preparing an upload. The assessment deadline wins an exact tie.
+
+## Recover from a failed assessment
+
+Handle `AmbiguousSubmissionError` first. The gateway may have
+accepted the job, so never resubmit automatically. Catch `GatewayError`
+for HTTP rejections, connection failures, protocol errors, unsupported states,
+uncertain submissions, polling deadlines and pending policy reports.
+Handle `RequestTimeoutError` and caller cancellation separately.
+
+After `run` or `evaluate` accepts a receipt, a status read, policy read or
+wait can still fail. Import `hasSubmission` and use `hasSubmission(error)`
+in your catch block to access `error.submissionId` and `error.submission`,
+the last validated snapshot. Save the ID and resume the existing job.
+You can still catch `HttpStatusError` for HTTP status and problem details.
+`evaluate` rejects a fetched policy that conflicts with the embedded report.
+Errors from your own completion callback propagate unchanged.
+
+If an assessment deadline expires before dispatch, `PollTimeoutError` has
+no submission ID. A wait on a saved ID always retains `error.submissionId`,
+even if the first read times out. Resume with `client.submissions.get(error.submissionId)`.
+`hasSubmission(error)` is false until a validated snapshot is available.
+If the deadline expires before completion, the SDK skips `onComplete`.
+Check the last validated snapshot when available. It may already be terminal.
+A shorter request budget raises `RequestTimeoutError`. Caller cancellation
+raises an `AbortError` with the original abort reason in `cause`.
+
+## Verify the generated client
+
+The generated client and models are included in the SDK. Only contributors
+regenerating them need Node.js, Bash, JDK 17, and the
 [OpenAPI Generator CLI 7.28.0 JAR](https://repo.maven.apache.org/maven2/org/openapitools/openapi-generator-cli/7.28.0/openapi-generator-cli-7.28.0.jar).
 
 Export `OPENAPI_GENERATOR_JAR` with the path to the downloaded JAR.
 This checkout includes an [offline copy](codegen/scintx.openapi.yaml) of the
 [gateway OpenAPI document](https://github.com/eclipse-scintx/scintx/blob/9b540673d9b9d8d069ba841a85b24f0a90b28551/openapi/scintx.openapi.yaml)
-under EPL-2.0.
-
-Generate into a temporary directory and compare the output with a fresh run.
-The bindings depend on the SDK client runtime. Keep these preview files
-outside the package build.
+under EPL-2.0. The integration baseline predates that document.
 
 ```sh
-out=$(mktemp -d)
-bash scripts/generate.sh --spec codegen/scintx.openapi.yaml --output-dir "$out"
-bash scripts/generate.sh --spec codegen/scintx.openapi.yaml --output-dir "$out" --check
-bash tests/codegen/check-models.sh codegen/scintx.openapi.yaml "$out"
+bash scripts/generate.sh --spec codegen/scintx.openapi.yaml --check
+bash tests/codegen/check-models.sh codegen/scintx.openapi.yaml .
 ```
 
 The last command tests the model checker against the generated output.
 The generator verifies [both checksums](codegen/inputs.sha256) and runs the
 [configured generator](openapi-generator.json) with the SDK's
-[templates](codegen/).
+[templates](codegen/). Omit `--check` to update the generated sources.
+Use `--output-dir DIR` to write or check a separate tree. Edit the templates
+or contract to change generated code.
+
+The generator checks the JSON-form OpenAPI document against the emitted component
+guards before installing them. Review unsupported property shapes and omitted
+fields when changing the input pin. The guards validate known fields and keep
+extra response fields and unfamiliar enum strings for forward compatibility.
 
 [Eclipse contribution guide](CONTRIBUTING.md) | [EPL-2.0 license](LICENSE)

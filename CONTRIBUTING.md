@@ -2,7 +2,7 @@
 
 This SDK follows the contribution rules of the gateway repository. Read
 [CONTRIBUTING.md in eclipse-scintx/scintx](https://github.com/eclipse-scintx/scintx/blob/main/CONTRIBUTING.md)
-first: it covers the Eclipse Contributor Agreement, AI disclosure, IP due
+first for the Eclipse Contributor Agreement, AI disclosure, IP due
 diligence and pull request review. Report issues in the
 [gateway issue tracker](https://github.com/eclipse-scintx/scintx/issues).
 
@@ -16,9 +16,8 @@ diligence and pull request review. Report issues in the
   // SPDX-License-Identifier: EPL-2.0
   ```
 
-- List each dependency and its license in [DEPENDENCIES](DEPENDENCIES) in the
-  same change that adds it to `package.json`, and commit the updated
-  `package-lock.json`.
+- List each dependency and its license in [DEPENDENCIES](DEPENDENCIES)
+  in the same change that adds it.
 - Keep each commit focused, with a short imperative
   [Conventional Commit](https://www.conventionalcommits.org/) subject.
 - Sign off every commit (`git commit -s`) and sign commits that target `main`
@@ -34,16 +33,14 @@ npm test
 npm run test:package
 ```
 
-## Dependency and contribution review
+## Before contributing or distributing
 
-Check the resolved versions, source URLs and integrity hashes in
-[`package-lock.json`](package-lock.json). The TypeScript compiler and Node
-type declarations are development dependencies. The Node declarations
-also pull in `undici-types`. Check the published tarball separately for
-unintended dependencies, license files and notices.
-
-The [generator pins](codegen/inputs.sha256) identify the CLI and the gateway
-contract. Review the templates and generated diff together when either pin
-changes. Include direct and transitive dependencies in Eclipse Dash review
-and record any outstanding project content, IP or contributor checks before
-release.
+- Review the generated diff against the pinned gateway document and check
+  the source and licensing of any copied content. Review AI-assisted
+  changes and disclose the assistance in the commit message.
+- Commit the updated `package-lock.json`. Review source URLs and integrity
+  hashes, including those for development tools and transitive dependencies
+  such as `undici-types`. Use Eclipse Dash and inspect the npm archive for
+  unintended dependencies, licenses and notices.
+- Record the applicable Eclipse IP reviews and resolve outstanding questions
+  with the project before distribution.

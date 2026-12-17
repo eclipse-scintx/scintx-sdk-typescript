@@ -1,7 +1,7 @@
 # Third-party dependencies of the Eclipse SCINTX TypeScript SDK
 #
-# Runtime dependencies are listed with their license. Build and test tools
-# are listed separately because they are not distributed with the package.
+# Runtime dependencies are listed with their licenses. Build and test tools
+# appear separately because they are used during development.
 #
 # Runtime
 #
