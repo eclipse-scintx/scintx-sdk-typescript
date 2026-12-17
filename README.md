@@ -19,26 +19,57 @@ Import the SDK as `@eclipse-scintx/sdk`. Packing runs the TypeScript compiler.
 The package test builds from a clean source copy and checks both JavaScript
 and TypeScript consumers, including a project using only Node types.
 
-## Configure the gateway
+## Evaluate a package
 
 Set `SCINTX_BASE_URL` to your gateway URL. If the gateway requires authentication,
-set `SCINTX_TOKEN` to its bearer token.
+set `SCINTX_TOKEN` to its bearer token. The example submits a package URL, waits
+for a terminal state and fetches the stored policy report.
 
 Bearer tokens require HTTPS by default, including on loopback. For a
-local test with a synthetic token and a trusted HTTP endpoint, read
-`SCINTX_ALLOW_INSECURE_HTTP` in your application. Opt in only when its value
-is `true`. This sends the token in cleartext. Keep the option disabled for
-real credentials. For an unauthenticated gateway, unset `SCINTX_TOKEN`.
-An empty token is invalid.
+local test with a synthetic token and a trusted HTTP endpoint, the
+example opts in only when `SCINTX_ALLOW_INSECURE_HTTP=true`. This sends
+the token in cleartext. Keep the option disabled for real credentials.
+For an unauthenticated gateway, unset `SCINTX_TOKEN`. An empty token is invalid.
 
-Pass `baseUrl` and `token` to `ScintxClient` and set `allowInsecureHttp` only
-for the local test.
+Run this example after building the SDK with `node examples/assess.mjs`.
+
+```js
+import { ScintxClient } from "@eclipse-scintx/sdk";
+
+const client = new ScintxClient({
+  baseUrl: process.env.SCINTX_BASE_URL,
+  token: process.env.SCINTX_TOKEN,
+  allowInsecureHttp: process.env.SCINTX_ALLOW_INSECURE_HTTP === "true",
+});
+const result = await client.assessments.evaluate({ purl: "pkg:npm/lodash@4.17.20" });
+console.log(result.submission.id, result.submission.status);
+for (const report of result.submission.reports ?? []) {
+  console.log(report.provider, report.providerVerdict ?? "(none)");
+}
+console.log(result.verdict, result.policyReport.evidenceStatus);
+```
+
+Read the status and verdict separately. A completed scan can violate policy.
 
 ## Resume a submission
 
 A creation receipt must contain `submission-` followed by 32 lowercase
 hexadecimal digits. Treat an invalid receipt as an uncertain outcome and
 reconcile it before submitting again.
+
+To separate submission from polling, save the ID returned by
+`(await client.submissions.create({ purl: "pkg:npm/left-pad@1.3.0" })).id`.
+After a restart, use a configured client and the saved ID (`savedId`) to
+read the existing job. The aggregate report records provider selection, runs
+and normalized results. The policy report explains the verdict.
+
+```js
+const job = client.submissions.get(savedId);
+const snapshot = await job.waitForCompletion();
+const aggregate = await job.fetchAggregateReport();
+const policy = await job.fetchPolicyReport();
+console.log(snapshot.id, aggregate.providerReports.length, policy.policyVerdict);
+```
 
 Creation requires HTTP 202 and a valid submission body. The SDK takes the ID
 from that body and uses it for all subsequent reads. The optional
