@@ -5,13 +5,12 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-dest=
+dest=$root
 check=false
 spec=
 jar=${OPENAPI_GENERATOR_JAR:-}
 usage() {
-    echo 'Usage: bash scripts/generate.sh --spec FILE [--jar FILE] [--check] --output-dir DIR' >&2
-    exit 2
+    echo 'Usage: bash scripts/generate.sh --spec FILE [--jar FILE] [--check] [--output-dir DIR]'
 }
 while (($#)); do
     case "$1" in
@@ -19,10 +18,11 @@ while (($#)); do
         --jar) jar=${2:?Missing generator JAR}; shift 2 ;;
         --output-dir) dest=${2:?Missing output directory}; shift 2 ;;
         --check) check=true; shift ;;
-        *) usage ;;
+        --help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
     esac
 done
-[[ -f "$spec" && -f "$jar" && -n "$dest" ]] || usage
+[[ -f "$spec" && -f "$jar" ]] || { usage >&2; exit 2; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -43,14 +43,17 @@ fi
 )
 
 files=(
-    src/generated/operations.ts
-    src/generated/models.ts
+    src/generated-operations.ts
+    src/generated-models.ts
 )
 for file in "${files[@]}"; do
     [[ -s "$tmp/out/$file" ]] || { echo "Generator did not produce $file" >&2; exit 1; }
     sed 's/\r$//' "$tmp/out/$file" > "$tmp/$(basename "$file")"
 done
-node "$root/codegen/check-models.mjs" "$tmp/scintx.openapi.yaml" "$tmp/models.ts"
+
+# Inspect the generated types before replacing either installed file.
+node "$root/codegen/check-models.mjs" "$tmp/scintx.openapi.yaml" "$tmp/generated-models.ts"
+
 for file in "${files[@]}"; do
     generated="$tmp/$(basename "$file")"
     if $check; then

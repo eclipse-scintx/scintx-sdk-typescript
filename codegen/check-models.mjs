@@ -25,24 +25,6 @@ function readGuards(source) {
   return guards;
 }
 
-function scalarGuard(spec, path) {
-  if ("const" in spec) {
-    if (
-      path.endsWith(".schemaVersion") &&
-      spec.const === "1" &&
-      (spec.type === undefined || spec.type === "string")
-    )
-      return "constants.schemaVersion";
-    throw new Error("Unsupported constant at " + path);
-  }
-  if (Array.isArray(spec.type) && spec.type.join() === "string,null")
-    return "nullable(text)";
-  if (spec.type === "string") return "text";
-  if (spec.type === "integer") return "integer";
-  if (spec.type === "boolean") return "bool";
-  throw new Error("Unsupported property shape at " + path);
-}
-
 // Compare the original document with the emitted guards. Templates see only
 // what the generator recognized, so a template-only check can miss omissions.
 export function checkModels(schemas, source) {
@@ -113,22 +95,40 @@ export function checkModels(schemas, source) {
   for (const [name, schema] of Object.entries(schemas)) model(name, schema);
 }
 
-export function checkDocument(document, source) {
-  function probe(path, operationId) {
-    const operation = document.paths?.[path]?.get;
-    const response = operation?.responses?.["200"];
-    const schema = response?.content?.["application/json"]?.schema;
-    if (!schema) throw new Error("Missing JSON response schema for GET " + path);
-    if (operation.operationId !== operationId)
-      throw new Error(`Expected operationId ${operationId} for GET ${path}`);
-    return schema;
+function scalarGuard(spec, path) {
+  if ("const" in spec) {
+    if (
+      path.endsWith(".schemaVersion") &&
+      spec.const === "1" &&
+      (spec.type === undefined || spec.type === "string")
+    )
+      return "constants.schemaVersion";
+    throw new Error("Unsupported constant at " + path);
   }
+  if (Array.isArray(spec.type) && spec.type.join() === "string,null")
+    return "nullable(text)";
+  if (spec.type === "string") return "text";
+  if (spec.type === "integer") return "integer";
+  if (spec.type === "boolean") return "bool";
+  throw new Error("Unsupported property shape at " + path);
+}
 
+function checkProbe(document, path, operationId) {
+  const operation = document.paths?.[path]?.get;
+  const response = operation?.responses?.["200"];
+  const schema = response?.content?.["application/json"]?.schema;
+  if (!schema) throw new Error("Missing JSON response schema for GET " + path);
+  if (operation.operationId !== operationId)
+    throw new Error(`Expected operationId ${operationId} for GET ${path}`);
+  return schema;
+}
+
+export function checkDocument(document, source) {
   checkModels(
     {
       ...document.components.schemas,
-      HealthProbe: probe("/healthz", "health"),
-      ReadyProbe: probe("/readyz", "ready"),
+      HealthProbe: checkProbe(document, "/healthz", "health"),
+      ReadyProbe: checkProbe(document, "/readyz", "ready"),
     },
     source,
   );
