@@ -19,6 +19,21 @@ Import the SDK as `@eclipse-scintx/sdk`. Packing runs the TypeScript compiler.
 The package test builds from a clean source copy and checks both JavaScript
 and TypeScript consumers, including a project using only Node types.
 
+## Configure the gateway
+
+Set `SCINTX_BASE_URL` to your gateway URL. If the gateway requires authentication,
+set `SCINTX_TOKEN` to its bearer token.
+
+Bearer tokens require HTTPS by default, including on loopback. For a
+local test with a synthetic token and a trusted HTTP endpoint, read
+`SCINTX_ALLOW_INSECURE_HTTP` in your application. Opt in only when its value
+is `true`. This sends the token in cleartext. Keep the option disabled for
+real credentials. For an unauthenticated gateway, unset `SCINTX_TOKEN`.
+An empty token is invalid.
+
+Pass `baseUrl` and `token` to `ScintxClient` and set `allowInsecureHttp` only
+for the local test.
+
 ## Resume a submission
 
 A creation receipt must contain `submission-` followed by 32 lowercase
@@ -109,6 +124,51 @@ If the deadline expires before completion, the SDK skips `onComplete`.
 Check the last validated snapshot when available. It may already be terminal.
 A shorter request budget raises `RequestTimeoutError`. Caller cancellation
 raises an `AbortError` with the original abort reason in `cause`.
+
+## Request limits
+
+- `timeoutMs` defaults to 10,000 ms per request including GET retries.
+  `uploadTimeoutMs` defaults to the same value and can extend the budget
+  for multipart uploads. Supply a Blob, byte array or binary stream.
+- `deadlineMs` defaults to 30,000 ms per wait or assessment and caps each
+  request inside it. Polling begins at 150 ms and backs off to 2,000 ms.
+  Raise both the upload timeout and the assessment deadline for long uploads.
+- A read that exceeds its request budget raises `RequestTimeoutError`.
+  Expiry of a wait for a known job raises `PollTimeoutError`.
+  Pass an `AbortSignal` to cancel a wait. This stops the local operation
+  while the gateway can continue processing.
+- `maxRetries` defaults to two retries for GET transport failures and HTTP
+  429, 502, 503 or 504. Redirects are refused. A custom `fetch` implementation
+  must honor the request signal and manual redirect mode.
+- Successful response bodies are limited to 16 MiB. Error documents exceeding
+  8 KiB are discarded and the SDK keeps the HTTP status and a synthetic
+  `http_error` title.
+
+### Reader and recovery guarantees
+
+Polling starts at 150 ms and backs off to a maximum of 2 seconds.
+The default request timeout is 10 seconds, including up to two GET retries.
+Uploads inherit that timeout. The default assessment deadline is 30 seconds.
+A retry hint must be one to six decimal digits or a canonical GMT date
+such as `Sun, 06 Nov 1994 08:49:37 GMT`. If the next delay cannot fit,
+the original GET failure is returned. Creation is never retried.
+
+A failed wait preserves the known submission ID even before the first read.
+After a successful observation, the last validated snapshot is also available.
+An error without a usable problem title receives `http_error` and the HTTP
+status. Nonempty UTF-8 text up to 8 KiB is retained as `detail`. Treat it as
+untrusted and potentially sensitive. Oversized diagnostics are discarded.
+
+Responses must contain valid UTF-8 JSON and the required fields. Health
+requires string values for `status`, `instanceId` and `version`. Readiness
+requires the first two. Active submissions cannot carry terminal fields.
+New fields and unfamiliar enum values are preserved. Individual checks
+retain their reported findings. Only evaluated checks contribute to
+aggregate findings and severity counts.
+
+Edits to a returned snapshot cannot change subsequent SDK decisions.
+TypeScript exposes mutable objects. Integer fields require JavaScript
+safe integers. Larger values cannot be represented reliably.
 
 ## Verify the generated client
 
