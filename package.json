@@ -33,7 +33,8 @@
     "build": "tsc -p tsconfig.json",
     "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && npm run build",
     "test": "npm run build && node --test \"tests/**/*.test.mjs\"",
-    "test:package": "node tests/package-smoke.mjs"
+    "test:package": "node tests/package-smoke.mjs",
+    "test:integration": "node tests/package-smoke.mjs --integration"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
