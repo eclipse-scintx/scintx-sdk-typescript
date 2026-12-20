@@ -36,7 +36,7 @@ const ready = guard("ReadyProbe", "status: text");
 
 const spec =
   process.env.SCINTX_SPEC ??
-  new URL("../../codegen/scintx.openapi.yaml", import.meta.url);
+  new URL("../../codegen/scintx.openapi.json", import.meta.url);
 const generated =
   process.env.SCINTX_MODELS ??
   new URL("../../src/generated-models.ts", import.meta.url);
