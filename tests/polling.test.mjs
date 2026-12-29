@@ -256,6 +256,84 @@ test("a request timeout or caller cancellation retains its own cause on the firs
   assert.deepEqual(calls, [getPath, getPath]);
 });
 
+test("a hung read ends when the request times out or the caller aborts", async (t) => {
+  for (const kind of ["timeout", "abort"]) {
+    const timer = new AbortController();
+    const caller = new AbortController();
+    const timeout = t.mock.method(AbortSignal, "timeout", () => timer.signal);
+    const reason =
+      kind === "timeout"
+        ? new DOMException("Timer fired", "TimeoutError")
+        : new Error("stop");
+    const calls = [];
+    const client = new ScintxClient({
+      baseUrl: "http://gateway",
+      timeoutMs: 100,
+      maxRetries: 0,
+      fetch: (url, { method, signal }) =>
+        // Never respond. Only the signal given to fetch can end this read.
+        new Promise((_resolve, reject) => {
+          calls.push(method + " " + new URL(url).pathname);
+          signal.addEventListener("abort", () => reject(signal.reason));
+          (kind === "timeout" ? timer : caller).abort(reason);
+        }),
+    });
+    await assert.rejects(
+      client.submissions.get(id).fetch({
+        signal: caller.signal,
+        onComplete: assert.fail,
+      }),
+      (error) => {
+        if (kind === "timeout") assert.ok(error instanceof RequestTimeoutError, error);
+        else assert.equal(error.name, "AbortError");
+        assert.equal(error.cause, reason);
+        assert.equal(error.submissionId, id);
+        return true;
+      },
+    );
+    assert.deepEqual(
+      timeout.mock.calls.map((call) => call.arguments[0]),
+      [100],
+    );
+    assert.deepEqual(calls, [getPath]);
+    timeout.mock.restore();
+  }
+});
+
+test("aborting during a polling sleep ends the wait without another read", async (t) => {
+  const { client, calls } = gateway(submission("running"));
+  const caller = new AbortController();
+  const reason = new Error("stop");
+  const schedule = globalThis.setTimeout;
+  const delays = [];
+  let woke = false;
+  t.mock.method(globalThis, "setTimeout", (run, delay) => {
+    delays.push(delay);
+    // Abort once the sleep is listening, before its timer can fire.
+    queueMicrotask(() => caller.abort(reason));
+    return schedule(() => {
+      woke = true;
+      run();
+    }, 0);
+  });
+  await assert.rejects(
+    client.submissions.get(id).waitForCompletion({
+      signal: caller.signal,
+      pollMs: 1000,
+      onComplete: assert.fail,
+    }),
+    (error) => {
+      assert.equal(error.name, "AbortError");
+      assert.equal(error.cause, reason);
+      assert.deepEqual(error.submission, submission("running"));
+      return true;
+    },
+  );
+  assert.equal(woke, false, "The sleep ran to its end after the abort");
+  assert.deepEqual(delays, [1000]);
+  assert.deepEqual(calls, [getPath]);
+});
+
 test("a handle fetch observes one status, calling back only for PR #107 terminal states", async () => {
   for (const status of [
     "accepted",
