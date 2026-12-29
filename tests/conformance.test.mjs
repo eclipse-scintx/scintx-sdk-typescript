@@ -14,6 +14,12 @@ import { fixture, replyClient } from "./client-test-support.mjs";
 
 const manifest = fixture("manifest.json");
 const terminalCases = manifest.cases.filter((c) => c.terminal);
+// Citations recorded per case. Cases not listed trigger no rules.
+const citationCounts = {
+  "01-readme-lodash": 2,
+  "50-oss-401-partial": 1,
+  "63-both-500-failed": 2,
+};
 
 for (const scenario of manifest.cases) {
   test("shared M2 workflow: " + scenario.name, async () => {
@@ -97,6 +103,7 @@ for (const c of terminalCases) {
         .map((f) => f.check.provider + "/" + f.finding.id),
     );
     const runs = new Set(terminal.reports.map((r) => r.providerRunId));
+    let checked = 0;
     for (const rule of [...got.violations, ...got.annotations]) {
       assert.ok(hasViolation(got, rule.id) || hasAnnotation(got, rule.id));
       for (const match of rule.matches)
@@ -105,8 +112,11 @@ for (const c of terminalCases) {
             assert.ok(findings.has(ref.provider + "/" + ref.findingId), rule.id);
           else if (ref.type === "providerRun")
             assert.ok(runs.has(ref.providerRunId) && ref.status, rule.id);
+          else continue;
+          checked++;
         }
     }
+    assert.equal(checked, citationCounts[c.name] ?? 0, "citations checked");
   });
 }
 

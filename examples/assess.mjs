@@ -11,6 +11,11 @@ const client = new ScintxClient({
 const result = await client.assessments.evaluate({ purl: "pkg:npm/lodash@4.17.20" });
 console.log(result.submission.id, result.submission.status);
 for (const report of result.submission.reports ?? []) {
-  console.log(report.provider, report.providerVerdict ?? "(none)");
+  for (const [capability, { checks }] of Object.entries(report.capabilities).sort()) {
+    for (const [check, { status, findings }] of Object.entries(checks).sort()) {
+      console.log(report.provider, `${capability}/${check}`, status, findings.length);
+      for (const finding of findings) console.log(`  ${finding.id}`, finding.severity);
+    }
+  }
 }
 console.log(result.verdict, result.policyReport.evidenceStatus);

@@ -212,7 +212,12 @@ test("evidence attributes findings, coverage and severity from the snapshot", ()
     lodash.hasEvaluatedCheck("osv", "vulnerabilities", "known-vulnerabilities"),
   );
   assert.ok(lodash.hasCompleteCoverage());
-  assert.equal(lodash.reportsFor("osv").length, 1);
+  for (const provider of ["osv", "ossindex"])
+    assert.deepEqual(
+      lodash.reportsFor(provider).map((report) => report.provider),
+      [provider],
+    );
+  assert.deepEqual(lodash.reportsFor("other"), []);
 
   const partial = evidence(fixture("cases/50-oss-401-partial.terminal.json"));
   assert.equal(partial.hasCompleteCoverage(), false);
@@ -229,6 +234,29 @@ test("evidence attributes findings, coverage and severity from the snapshot", ()
   assert.equal(clean.findings().length, 0);
   assert.equal(clean.highestSeverity(), undefined);
   assert.ok(clean.hasCompleteCoverage());
+});
+
+test("each gap in the evidence alone rules out complete coverage", () => {
+  const complete = () => fixture("cases/01-readme-lodash.terminal.json");
+  assert.equal(evidence(complete()).hasCompleteCoverage(), true);
+  for (const [gap, change] of Object.entries({
+    "submission not completed": (row) => (row.status = "partial"),
+    "no reports": (row) => (row.reports = []),
+    "report without capabilities": (row) => (row.reports[0].capabilities = {}),
+    "capability not completed": (row) =>
+      (row.reports[0].capabilities.threats.status = "partial"),
+    "capability without checks": (row) =>
+      (row.reports[0].capabilities.threats.checks = {}),
+    "check not evaluated": (row) =>
+      (row.reports[0].capabilities.threats.checks.extra = {
+        status: "not_evaluated",
+        findings: [],
+      }),
+  })) {
+    const row = complete();
+    change(row);
+    assert.equal(evidence(row).hasCompleteCoverage(), false, gap);
+  }
 });
 
 test("severity ordering never treats unknown or future values as low", () => {

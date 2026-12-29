@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { unlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import {
   AmbiguousSubmissionError,
   GatewayError,
@@ -180,6 +182,61 @@ test("M2 receipts expose location, file-backed blobs and explicit duplicate crea
   assert.equal(one.location, "/v1/submissions/" + one.id);
   assert.equal(one.acceptedSnapshot.id, one.id);
   assert.notEqual(one.id, two.id);
+});
+
+test("file-backed and in-memory blobs arrive intact over HTTP", async (t) => {
+  // An injected fetch can read the Blob directly. Only a real request drains the
+  // multipart stream, so check what the server received.
+  const receipt = fixture(behavior["polling-resume"].receipt);
+  const received = [];
+  const server = createServer(async (request, response) => {
+    const body = await buffer(request);
+    const form = await new Response(body, { headers: request.headers }).formData();
+    const part = form.get("content");
+    received.push({
+      request: request.method + " " + request.url,
+      fields: [...form.keys()],
+      filename: part.name,
+      mediaType: part.type,
+      bytes: Buffer.from(await part.arrayBuffer()),
+    });
+    response.writeHead(202, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(receipt));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const client = new ScintxClient({
+    baseUrl: "http://127.0.0.1:" + server.address().port,
+    timeoutMs: 5000,
+  });
+
+  // Span several read chunks and include bytes that are not valid UTF-8.
+  const bytes = Buffer.from(Uint8Array.from({ length: 200_000 }, (_, i) => i % 251));
+  const name = "scintx-" + randomUUID() + ".tgz";
+  const path = resolve(tmpdir(), name);
+  await writeFile(path, bytes, { flag: "wx" });
+  t.after(() => unlink(path));
+  const mediaType = "application/gzip";
+  for (const [input, filename] of [
+    [await artifacts.fromFile(path, mediaType), name],
+    [{ content: new Blob([bytes], { type: mediaType }), filename: "m.tgz" }, "m.tgz"],
+  ]) {
+    const handle = await client.submissions.create(input);
+    assert.equal(handle.id, receipt.id);
+    assert.deepEqual(handle.acceptedSnapshot, receipt);
+    const { bytes: sent, ...part } = received.pop();
+    assert.deepEqual(part, {
+      request: "POST /v1/submissions",
+      fields: ["content"],
+      filename,
+      mediaType,
+    });
+    assert.ok(sent.equals(bytes), "Received bytes differ from the source");
+    assert.deepEqual(received, []);
+  }
 });
 
 test("an upload source connection failure after a partial write preserves its cause", async () => {

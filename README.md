@@ -6,6 +6,9 @@ results, and retrieve the gateway's policy report.
 SDK version `0.0.1` requires Node.js 22 or later and an ES module import.
 The standalone reference tests use the gateway's [`milestone-2` branch at `db4a774`](https://github.com/eclipse-scintx/scintx/tree/db4a774f411a93c08358ee10bc02ffe5f9503738),
 which stores a policy verdict and its evidence for each terminal submission.
+CI runs them in the `native-reference` job. The `official-compose` job runs the
+packaged example against the gateway's Compose environment at
+[`e3398d1`](https://github.com/eclipse-scintx/scintx/tree/e3398d1c2e1c63c383c04cc4ae1d3cf8ebcf0a3c).
 Each registry maps the verdict, evidence status and rule IDs to its own
 publication procedure.
 
@@ -50,10 +53,18 @@ const client = new ScintxClient({
 const result = await client.assessments.evaluate({ purl: "pkg:npm/lodash@4.17.20" });
 console.log(result.submission.id, result.submission.status);
 for (const report of result.submission.reports ?? []) {
-  console.log(report.provider, report.providerVerdict ?? "(none)");
+  for (const [capability, { checks }] of Object.entries(report.capabilities).sort()) {
+    for (const [check, { status, findings }] of Object.entries(checks).sort()) {
+      console.log(report.provider, `${capability}/${check}`, status, findings.length);
+      for (const finding of findings) console.log(`  ${finding.id}`, finding.severity);
+    }
+  }
 }
 console.log(result.verdict, result.policyReport.evidenceStatus);
 ```
+
+For each report, the example prints every check with its status and number of
+findings, then each finding with its severity.
 
 Read the status and verdict separately. A completed scan can violate policy.
 The reference providers accept package URLs. A digest or file upload can reach
@@ -230,7 +241,8 @@ regenerating them need Node.js, Bash, JDK 17, and the
 Export `OPENAPI_GENERATOR_JAR` with the path to the downloaded JAR.
 This checkout includes an [offline copy](codegen/scintx.openapi.json) of the
 [gateway OpenAPI document](https://github.com/eclipse-scintx/scintx/blob/d0db614dd5c40ddfadb150d195b8b35d024b30c2/openapi/scintx.openapi.json)
-under EPL-2.0. The integration baseline predates that document.
+under EPL-2.0. The integration baseline predates that document. The Compose
+revision `e3398d1` contains the same document.
 
 ```sh
 bash scripts/generate.sh --spec codegen/scintx.openapi.json --check

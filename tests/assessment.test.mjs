@@ -78,6 +78,65 @@ test("shared behavior: assessment-policy-deadline", async () => {
   ]);
 });
 
+test("policy validation cannot outlast the assessment or a cancellation", async (t) => {
+  let now = 0;
+  let duringValidation;
+  t.mock.method(globalThis.performance, "now", () => now);
+  const hasOwn = Object.hasOwn;
+  const terminal = fixture(behavior.terminal);
+  // Only the final comparison looks this up on the submission. By then the
+  // policy read has already passed its own budget check.
+  t.mock.method(Object, "hasOwn", (value, key) => {
+    if (key === "evidenceStatus" && value.id === terminal.id) duringValidation?.();
+    return hasOwn(value, key);
+  });
+  for (const [timeoutMs, kind] of [
+    [2000, "deadline"],
+    [1000, "deadline"],
+    [2000, "cancel"],
+  ]) {
+    now = 0;
+    const controller = new AbortController();
+    const reason = new Error("stop");
+    const calls = [];
+    const client = new ScintxClient({
+      baseUrl: "http://gateway",
+      timeoutMs,
+      maxRetries: 0,
+      fetch: async (url, init) => {
+        calls.push(init.method + " " + new URL(url).pathname);
+        if (init.method === "POST") return Response.json(terminal, { status: 202 });
+        duringValidation = () => {
+          if (kind === "cancel") controller.abort(reason);
+          else now = 1000;
+        };
+        return Response.json(fixture(behavior.policyReport));
+      },
+    });
+    await assert.rejects(
+      client.assessments.evaluate(behavior.artifact, {
+        deadlineMs: 1000,
+        signal: controller.signal,
+        onComplete: assert.fail,
+      }),
+      (error) => {
+        if (kind === "cancel") {
+          assert.equal(error.name, "AbortError");
+          assert.equal(error.cause, reason);
+        } else assert.ok(error instanceof PollTimeoutError, error);
+        assert.equal(error.submissionId, terminal.id);
+        assert.deepEqual(error.submission, terminal);
+        return true;
+      },
+    );
+    duringValidation = undefined;
+    assert.deepEqual(calls, [
+      "POST /v1/submissions",
+      "GET /v1/submissions/" + terminal.id + "/policy-report",
+    ]);
+  }
+});
+
 test("shared behavior: assessment-policy-failure", async () => {
   const scenario = behavior["assessment-policy-failure"];
   const { client, calls, id } = behaviorClient((terminal, init) =>
